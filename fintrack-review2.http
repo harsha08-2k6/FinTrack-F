@@ -1,0 +1,188 @@
+@gateway = http://localhost:8080
+@eureka = http://localhost:9000
+@directTransaction = http://localhost:8084
+@directCategory = http://localhost:8082
+
+# Use isolated review accounts only. Replace these values before running.
+@userA = review_user_a_2026
+@emailA = review.user.a@example.invalid
+@passwordA = ChangeMeA1!
+@userB = review_user_b_2026
+@emailB = review.user.b@example.invalid
+@passwordB = ChangeMeB1!
+
+### 1. Gateway health (public)
+GET {{gateway}}/actuator/health
+
+### 2. Eureka registry (local discovery verification)
+GET {{eureka}}/eureka/apps
+Accept: application/xml
+
+### 3. Register review account A
+# @name registerA
+POST {{gateway}}/api/auth/register
+Content-Type: application/json
+
+{
+  "username": "{{userA}}",
+  "email": "{{emailA}}",
+  "password": "{{passwordA}}",
+  "fullName": "SOA Review User A"
+}
+
+### 4. Login account A and capture token
+# @name loginA
+POST {{gateway}}/api/auth/login
+Content-Type: application/json
+
+{
+  "username": "{{userA}}",
+  "password": "{{passwordA}}"
+}
+
+###
+@tokenA = {{loginA.response.body.$.token}}
+@userIdA = {{loginA.response.body.$.user.id}}
+
+### 5. Protected request with account A
+GET {{gateway}}/api/auth/me
+Authorization: Bearer {{tokenA}}
+
+### 6. Protected request without a token (expected 401)
+GET {{gateway}}/api/categories
+
+### 7. Protected request with an invalid token (expected 401)
+GET {{gateway}}/api/categories
+Authorization: Bearer not-a-real-token
+
+### 8. Create a category for account A
+# @name createCategoryA
+POST {{gateway}}/api/categories
+Authorization: Bearer {{tokenA}}
+Content-Type: application/json
+
+{
+  "name": "SOA Review Category A",
+  "description": "Isolated category for REST client demonstration",
+  "icon": "tag",
+  "colorCode": "#10B981",
+  "budgetLimit": 2500
+}
+
+###
+@categoryIdA = {{createCategoryA.response.body.$.id}}
+
+### 9. Retrieve account A categories
+# The response is user-scoped and includes system categories where configured.
+GET {{gateway}}/api/categories
+Authorization: Bearer {{tokenA}}
+
+### 10. Create a transaction for account A
+# @name createTransactionA
+POST {{gateway}}/api/transactions
+Authorization: Bearer {{tokenA}}
+Content-Type: application/json
+
+{
+  "categoryId": {{categoryIdA}},
+  "title": "SOA review transaction",
+  "description": "Temporary isolated demonstration record",
+  "amount": 125.50,
+  "type": "EXPENSE",
+  "paymentMethod": "CARD",
+  "transactionDate": "2026-10-29"
+}
+
+###
+@transactionIdA = {{createTransactionA.response.body.$.id}}
+
+### 11. Retrieve account A transactions
+GET {{gateway}}/api/transactions
+Authorization: Bearer {{tokenA}}
+
+### 12. Update the demonstration transaction
+PUT {{gateway}}/api/transactions/{{transactionIdA}}
+Authorization: Bearer {{tokenA}}
+Content-Type: application/json
+
+{
+  "categoryId": {{categoryIdA}},
+  "title": "Updated SOA review transaction",
+  "description": "Updated isolated demonstration record",
+  "amount": 150.00,
+  "type": "EXPENSE",
+  "paymentMethod": "UPI",
+  "transactionDate": "2026-10-29"
+}
+
+### 13. Generate the user-scoped dashboard report
+GET {{gateway}}/api/reports/dashboard
+Authorization: Bearer {{tokenA}}
+
+### 14. Register review account B
+# @name registerB
+POST {{gateway}}/api/auth/register
+Content-Type: application/json
+
+{
+  "username": "{{userB}}",
+  "email": "{{emailB}}",
+  "password": "{{passwordB}}",
+  "fullName": "SOA Review User B"
+}
+
+### 15. Login account B and capture token
+# @name loginB
+POST {{gateway}}/api/auth/login
+Content-Type: application/json
+
+{
+  "username": "{{userB}}",
+  "password": "{{passwordB}}"
+}
+
+###
+@tokenB = {{loginB.response.body.$.token}}
+
+### 16. Cross-user read attempt by account B (expected 403 or 404)
+GET {{gateway}}/api/transactions/{{transactionIdA}}
+Authorization: Bearer {{tokenB}}
+
+### 17. Cross-user category update attempt by account B (expected 403 or 404)
+PUT {{gateway}}/api/categories/{{categoryIdA}}
+Authorization: Bearer {{tokenB}}
+Content-Type: application/json
+
+{
+  "name": "Should Not Be Allowed",
+  "description": "Cross-user authorization test",
+  "icon": "tag",
+  "colorCode": "#DC2626",
+  "budgetLimit": 1
+}
+
+### 18. Forged identity header is ignored by the gateway
+# The gateway strips X-User-Id and derives identity from tokenA.
+GET {{gateway}}/api/transactions
+Authorization: Bearer {{tokenA}}
+X-User-Id: 999999999
+X-Authenticated-User-Id: 999999999
+
+### 19. Direct downstream access without the internal gateway key (expected 403)
+GET {{directTransaction}}/api/transactions
+Authorization: Bearer {{tokenA}}
+
+### 20. Delete the demonstration transaction as account A
+DELETE {{gateway}}/api/transactions/{{transactionIdA}}
+Authorization: Bearer {{tokenA}}
+
+### 21. Delete the demonstration category as account A
+DELETE {{gateway}}/api/categories/{{categoryIdA}}
+Authorization: Bearer {{tokenA}}
+
+# Manual execution order:
+# 1-7 prove health, discovery, login, and authentication failures.
+# 8-13 prove category CRUD, transaction CRUD, Feign-backed category data, and reports.
+# 14-18 prove a second account cannot access account A data and forged identity headers are ignored.
+# 19 proves direct downstream access is blocked.
+# 20-21 clean up only the isolated demonstration records.
