@@ -30,7 +30,7 @@ services:
       - key: EUREKA_SERVER_URL
         value: https://fintrack-eurekaserver.onrender.com/eureka/
       - key: JWT_SECRET
-        value: 404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970
+        sync: false
 
   # ==========================================
   # Auth Service
@@ -50,7 +50,7 @@ services:
       - key: EUREKA_SERVER_URL
         value: https://fintrack-eurekaserver.onrender.com/eureka/
       - key: JWT_SECRET
-        value: 404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970
+        sync: false
       - key: SPRING_DATASOURCE_URL
         value: jdbc:postgresql://db.iopschksmghvgfctefuq.supabase.co:5432/postgres
       - key: SPRING_DATASOURCE_USERNAME
@@ -70,9 +70,11 @@ services:
       - key: SMTP_ENABLED
         value: "true"
       - key: FRONTEND_URL
-        value: "http://localhost:5173"
+        value: "https://fintrack-tau-teal.vercel.app"
       - key: PASSWORD_RESET_TOKEN_TTL_MINUTES
         value: "30"
+      - key: INTERNAL_GATEWAY_KEY
+        sync: false
         
   # ==========================================
   # Category Service
@@ -92,7 +94,7 @@ services:
       - key: EUREKA_SERVER_URL
         value: https://fintrack-eurekaserver.onrender.com/eureka/
       - key: JWT_SECRET
-        value: 404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970
+        sync: false
       - key: SPRING_DATASOURCE_URL
         value: jdbc:postgresql://db.iopschksmghvgfctefuq.supabase.co:5432/postgres
       - key: SPRING_DATASOURCE_USERNAME
@@ -122,7 +124,7 @@ services:
       - key: EUREKA_SERVER_URL
         value: https://fintrack-eurekaserver.onrender.com/eureka/
       - key: JWT_SECRET
-        value: 404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970
+        sync: false
       - key: SPRING_DATASOURCE_URL
         value: jdbc:postgresql://db.iopschksmghvgfctefuq.supabase.co:5432/postgres
       - key: SPRING_DATASOURCE_USERNAME
@@ -150,7 +152,7 @@ services:
       - key: EUREKA_SERVER_URL
         value: https://fintrack-eurekaserver.onrender.com/eureka/
       - key: JWT_SECRET
-        value: 404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970
+        sync: false
       - key: SPRING_DATASOURCE_URL
         value: jdbc:postgresql://db.iopschksmghvgfctefuq.supabase.co:5432/postgres
       - key: SPRING_DATASOURCE_USERNAME
@@ -178,7 +180,7 @@ services:
       - key: EUREKA_SERVER_URL
         value: https://fintrack-eurekaserver.onrender.com/eureka/
       - key: JWT_SECRET
-        value: 404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970
+        sync: false
       - key: SPRING_DATASOURCE_URL
         value: jdbc:postgresql://db.iopschksmghvgfctefuq.supabase.co:5432/postgres
       - key: SPRING_DATASOURCE_USERNAME
