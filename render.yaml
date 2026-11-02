@@ -25,8 +25,6 @@ services:
         value: prod
       - key: INTERNAL_GATEWAY_KEY
         sync: false
-      - key: EUREKA_CLIENT_SERVICEURL_DEFAULTZONE
-        value: https://fintrack-eurekaserver.onrender.com/eureka/
       - key: EUREKA_SERVER_URL
         value: https://fintrack-eurekaserver.onrender.com/eureka/
       - key: JWT_SECRET
@@ -45,8 +43,6 @@ services:
     envVars:
       - key: SPRING_PROFILES_ACTIVE
         value: prod
-      - key: EUREKA_CLIENT_SERVICEURL_DEFAULTZONE
-        value: https://fintrack-eurekaserver.onrender.com/eureka/
       - key: EUREKA_SERVER_URL
         value: https://fintrack-eurekaserver.onrender.com/eureka/
       - key: JWT_SECRET
@@ -89,8 +85,6 @@ services:
     envVars:
       - key: SPRING_PROFILES_ACTIVE
         value: prod
-      - key: EUREKA_CLIENT_SERVICEURL_DEFAULTZONE
-        value: https://fintrack-eurekaserver.onrender.com/eureka/
       - key: EUREKA_SERVER_URL
         value: https://fintrack-eurekaserver.onrender.com/eureka/
       - key: JWT_SECRET
@@ -119,8 +113,6 @@ services:
         value: prod
       - key: INTERNAL_GATEWAY_KEY
         sync: false
-      - key: EUREKA_CLIENT_SERVICEURL_DEFAULTZONE
-        value: https://fintrack-eurekaserver.onrender.com/eureka/
       - key: EUREKA_SERVER_URL
         value: https://fintrack-eurekaserver.onrender.com/eureka/
       - key: JWT_SECRET
@@ -147,8 +139,6 @@ services:
         value: prod
       - key: INTERNAL_GATEWAY_KEY
         sync: false
-      - key: EUREKA_CLIENT_SERVICEURL_DEFAULTZONE
-        value: https://fintrack-eurekaserver.onrender.com/eureka/
       - key: EUREKA_SERVER_URL
         value: https://fintrack-eurekaserver.onrender.com/eureka/
       - key: JWT_SECRET
@@ -175,8 +165,6 @@ services:
         value: prod
       - key: INTERNAL_GATEWAY_KEY
         sync: false
-      - key: EUREKA_CLIENT_SERVICEURL_DEFAULTZONE
-        value: https://fintrack-eurekaserver.onrender.com/eureka/
       - key: EUREKA_SERVER_URL
         value: https://fintrack-eurekaserver.onrender.com/eureka/
       - key: JWT_SECRET
