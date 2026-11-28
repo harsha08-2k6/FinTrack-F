@@ -46,6 +46,8 @@ dist-ssr/
 *.local
 
 # Editor & IDE files
+.metadata/
+backend/.metadata/
 .idea/
 *.iml
 .vscode/

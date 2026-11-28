@@ -180,9 +180,166 @@ Authorization: Bearer {{tokenA}}
 DELETE {{gateway}}/api/categories/{{categoryIdA}}
 Authorization: Bearer {{tokenA}}
 
+### 22. Database Pagination and Sorting Verification (Rubric 4)
+GET {{gateway}}/api/transactions/page?page=0&size=5&sortBy=transactionDate&sortDir=desc
+Authorization: Bearer {{tokenA}}
+
+### 23. Role-Based Access Control (RBAC) - Regular user blocked from admin endpoint (expected 403)
+GET {{gateway}}/api/categories/admin/all
+Authorization: Bearer {{tokenA}}
+
+### 24. OpenAPI / Swagger Documentation endpoint (Rubric 2)
+GET {{gateway}}/v3/api-docs
+
+# =========================================================================
+# FINTRACK: CORPORATE BUSINESS EXPENSE & BUDGET FORECASTING REVIEW SUITE
+# =========================================================================
+
+### 25. Department Management - List all enterprise departments
+GET {{gateway}}/api/departments
+Authorization: Bearer {{tokenA}}
+
+### 26. Submit Business Expense with Department & Approval Workflow (Status: PENDING)
+# @name createBusinessExpense
+POST {{gateway}}/api/transactions
+Authorization: Bearer {{tokenA}}
+Content-Type: application/json
+
+{
+  "title": "AWS Cloud Infrastructure Hosting",
+  "amount": 48500.00,
+  "departmentId": 1,
+  "categoryId": 1,
+  "paymentMethod": "Corporate Card",
+  "transactionDate": "2026-11-28",
+  "description": "Monthly production cluster and DB hosting"
+}
+
+###
+@businessExpenseId = {{createBusinessExpense.response.body.$.id}}
+
+### 27. Manager Approval Workflow - Approve Business Expense
+PATCH {{gateway}}/api/transactions/{{businessExpenseId}}/approve
+Authorization: Bearer {{tokenA}}
+
+### 28. Manager Approval Workflow - Reject Business Expense (with Reason)
+PATCH {{gateway}}/api/transactions/{{businessExpenseId}}/reject
+Authorization: Bearer {{tokenA}}
+Content-Type: application/json
+
+{
+  "reason": "Non-compliant expense claim outside approved corporate guidelines"
+}
+
+### 29. Department Budget Allocation (Admin sets department cap)
+POST {{gateway}}/api/budgets/department
+Authorization: Bearer {{tokenA}}
+Content-Type: application/json
+
+{
+  "departmentId": 1,
+  "departmentName": "IT",
+  "budgetMonth": "2026-11",
+  "allocatedAmount": 100000.00
+}
+
+### 30. Department Budget Utilization & Threshold Monitoring
+GET {{gateway}}/api/reports/department-summary?departmentId=1&month=2026-11
+Authorization: Bearer {{tokenA}}
+
+### 31. Company-Wide Executive Financial Summary
+GET {{gateway}}/api/reports/company-summary?month=2026-11
+Authorization: Bearer {{tokenA}}
+
+### 32. NEXT-YEAR BUDGET FORECASTING & SCENARIO ENGINE (Core Demonstration Feature)
+# Supports scenarios: EXPECTED, CONSERVATIVE, AGGRESSIVE
+GET {{gateway}}/api/reports/budget-forecast?scenario=EXPECTED&growthRate=10.0&contingencyPercentage=5.0
+Authorization: Bearer {{tokenA}}
+
+# =========================================================================
+# FINTRACK: MANAGER & EMPLOYEE REGISTRATION, APPROVAL, & PASSWORD CREATION
+# =========================================================================
+
+### 33. Manager Registration (No password, Role: ROLE_MANAGER, Status: PENDING_APPROVAL)
+# @name registerManager
+POST {{gateway}}/api/auth/register/manager
+Content-Type: application/json
+
+{
+  "fullName": "Sarah Jenkins",
+  "email": "sarah.jenkins.review2026@fintrack.corp",
+  "phoneNumber": "+1-555-432-1098",
+  "departmentId": 1,
+  "designation": "IT Operations Director"
+}
+
+###
+@registeredManagerId = {{registerManager.response.body.$.userId}}
+
+### 34. Employee Registration (No password, Role: ROLE_EMPLOYEE, Status: PENDING_APPROVAL, Auto-generated Employee ID)
+# @name registerEmployee
+POST {{gateway}}/api/auth/register/employee
+Content-Type: application/json
+
+{
+  "fullName": "David Chen",
+  "email": "david.chen.review2026@fintrack.corp",
+  "phoneNumber": "+1-555-987-6543",
+  "departmentId": 1,
+  "designation": "Senior Cloud Engineer"
+}
+
+###
+@registeredEmployeeId = {{registerEmployee.response.body.$.userId}}
+
+### 35. Login attempt with PENDING_APPROVAL account (expected 403 Forbidden)
+POST {{gateway}}/api/auth/login
+Content-Type: application/json
+
+{
+  "username": "david.chen.review2026@fintrack.corp",
+  "password": "AnyPassword123!"
+}
+
+### 36. Admin lists all pending and reviewed user registrations
+GET {{gateway}}/api/auth/admin/pending-users
+Authorization: Bearer {{tokenA}}
+
+### 37. Admin approves user registration (Dispatches Gmail approval notification with token)
+PUT {{gateway}}/api/auth/admin/users/{{registeredEmployeeId}}/approve
+Authorization: Bearer {{tokenA}}
+
+### 38. Admin rejects user registration (with rejection reason)
+PUT {{gateway}}/api/auth/admin/users/{{registeredManagerId}}/reject
+Authorization: Bearer {{tokenA}}
+Content-Type: application/json
+
+{
+  "reason": "Department director quota is currently full for the requested business unit"
+}
+
+### 38b. Admin resends password setup link
+POST {{gateway}}/api/auth/resend-password-setup?userId={{registeredEmployeeId}}
+Authorization: Bearer {{tokenA}}
+
+### 38c. Validate password setup token (returns user email & assigned role)
+GET {{gateway}}/api/auth/validate-setup-token?token=TOKEN_HERE
+
+### 39. Password Creation (Replace TOKEN_HERE with raw token from setup email or database)
+POST {{gateway}}/api/auth/create-password
+Content-Type: application/json
+
+{
+  "token": "TOKEN_HERE",
+  "newPassword": "ChangeMeNewPass1!",
+  "confirmPassword": "ChangeMeNewPass1!"
+}
+
 # Manual execution order:
 # 1-7 prove health, discovery, login, and authentication failures.
 # 8-13 prove category CRUD, transaction CRUD, Feign-backed category data, and reports.
 # 14-18 prove a second account cannot access account A data and forged identity headers are ignored.
 # 19 proves direct downstream access is blocked.
 # 20-21 clean up only the isolated demonstration records.
+# 25-32 prove corporate departments, approval workflow, budgets, and next-year AI forecasting.
+# 33-39 prove passwordless Manager/Employee registration, Admin approval, email dispatch, and activation.
