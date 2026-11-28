@@ -64,3 +64,7 @@ Thumbs.db
 .env.local
 .env.production
 
+# Scratch and temp
+scratch/
+
+
