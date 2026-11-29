@@ -33,9 +33,9 @@ public class ReportService {
     private final DepartmentBudgetRepository departmentBudgetRepository;
 
     public ReportService(ExpenseClient expenseClient,
-                         MonthlySummaryRepository monthlySummaryRepository,
-                         BudgetAlertRepository budgetAlertRepository,
-                         DepartmentBudgetRepository departmentBudgetRepository) {
+            MonthlySummaryRepository monthlySummaryRepository,
+            BudgetAlertRepository budgetAlertRepository,
+            DepartmentBudgetRepository departmentBudgetRepository) {
         this.expenseClient = expenseClient;
         this.monthlySummaryRepository = monthlySummaryRepository;
         this.budgetAlertRepository = budgetAlertRepository;
@@ -172,7 +172,8 @@ public class ReportService {
         YearMonth finalTargetYm = targetYm;
         List<ExpenseDto> expenses = transactions.stream()
                 .filter(t -> !"INCOME".equalsIgnoreCase(t.getType()))
-                .filter(e -> finalTargetYm == null || (e.getExpenseDate() != null && YearMonth.from(e.getExpenseDate()).equals(finalTargetYm)))
+                .filter(e -> finalTargetYm == null
+                        || (e.getExpenseDate() != null && YearMonth.from(e.getExpenseDate()).equals(finalTargetYm)))
                 .collect(Collectors.toList());
 
         return calculateCategoryBreakdown(expenses);
@@ -226,8 +227,10 @@ public class ReportService {
             List<ExpenseDto> result = expenseClient.getAllExpenses(userId, type, startDate, endDate);
             return result != null ? result : Collections.emptyList();
         } catch (Exception e) {
-            log.error("Failed to fetch transactions from transaction-service for userId={}: {}", userId, e.getMessage());
-            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Unable to retrieve transactions from transaction-service", e);
+            log.error("Failed to fetch transactions from transaction-service for userId={}: {}", userId,
+                    e.getMessage());
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
+                    "Unable to retrieve transactions from transaction-service", e);
         }
     }
 
@@ -279,12 +282,15 @@ public class ReportService {
                 budgetLimit = cat.getBudgetLimit() != null ? cat.getBudgetLimit() : BigDecimal.ZERO;
             }
 
-            // Calculate percentage based on budget limit if defined, otherwise based on total spend
+            // Calculate percentage based on budget limit if defined, otherwise based on
+            // total spend
             double percentage = 0.0;
             if (budgetLimit.compareTo(BigDecimal.ZERO) > 0) {
-                percentage = catTotal.divide(budgetLimit, 4, RoundingMode.HALF_UP).multiply(BigDecimal.valueOf(100)).doubleValue();
+                percentage = catTotal.divide(budgetLimit, 4, RoundingMode.HALF_UP).multiply(BigDecimal.valueOf(100))
+                        .doubleValue();
             } else if (totalSpend.compareTo(BigDecimal.ZERO) > 0) {
-                percentage = catTotal.divide(totalSpend, 4, RoundingMode.HALF_UP).multiply(BigDecimal.valueOf(100)).doubleValue();
+                percentage = catTotal.divide(totalSpend, 4, RoundingMode.HALF_UP).multiply(BigDecimal.valueOf(100))
+                        .doubleValue();
             }
 
             boolean overBudget = budgetLimit.compareTo(BigDecimal.ZERO) > 0 && catTotal.compareTo(budgetLimit) > 0;
@@ -393,28 +399,33 @@ public class ReportService {
                 .orElse(new DepartmentBudget());
 
         budget.setDepartmentId(dto.getDepartmentId());
-        budget.setDepartmentName(dto.getDepartmentName() != null ? dto.getDepartmentName() : resolveDepartmentName(dto.getDepartmentId()));
+        budget.setDepartmentName(dto.getDepartmentName() != null ? dto.getDepartmentName()
+                : resolveDepartmentName(dto.getDepartmentId()));
         budget.setCategoryId(dto.getCategoryId());
         budget.setBudgetMonth(dto.getBudgetMonth());
         budget.setAllocatedAmount(dto.getAllocatedAmount());
 
         DepartmentBudget saved = departmentBudgetRepository.save(budget);
-        return new BudgetDto(saved.getId(), saved.getDepartmentId(), saved.getDepartmentName(), saved.getCategoryId(), saved.getBudgetMonth(), saved.getAllocatedAmount());
+        return new BudgetDto(saved.getId(), saved.getDepartmentId(), saved.getDepartmentName(), saved.getCategoryId(),
+                saved.getBudgetMonth(), saved.getAllocatedAmount());
     }
 
     public List<BudgetDto> getBudgetsForMonth(String month) {
         String targetMonth = (month != null && !month.isBlank()) ? month : YearMonth.now().toString();
         return departmentBudgetRepository.findByBudgetMonth(targetMonth).stream()
-                .map(b -> new BudgetDto(b.getId(), b.getDepartmentId(), b.getDepartmentName(), b.getCategoryId(), b.getBudgetMonth(), b.getAllocatedAmount()))
+                .map(b -> new BudgetDto(b.getId(), b.getDepartmentId(), b.getDepartmentName(), b.getCategoryId(),
+                        b.getBudgetMonth(), b.getAllocatedAmount()))
                 .collect(Collectors.toList());
     }
 
-    public DepartmentSummaryDto getDepartmentSummary(Long userId, String role, Long userDeptId, Long targetDeptId, String month) {
+    public DepartmentSummaryDto getDepartmentSummary(Long userId, String role, Long userDeptId, Long targetDeptId,
+            String month) {
         boolean isAdmin = "ROLE_ADMIN".equalsIgnoreCase(role);
         boolean isManager = "ROLE_MANAGER".equalsIgnoreCase(role);
 
         if (!isAdmin && !isManager) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied: Manager or Administrator role required");
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Access denied: Manager or Administrator role required");
         }
 
         Long deptId = targetDeptId;
@@ -470,12 +481,16 @@ public class ReportService {
             budgetStatus = "BUDGET_EXCEEDED";
             triggerThresholdAlert(userId, deptId, targetMonth, "BUDGET_EXCEEDED",
                     "Department Budget Exceeded Alert",
-                    "Department " + resolveDepartmentName(deptId) + " has exceeded 100% of its allocated budget (" + targetMonth + "). Approved spending: INR " + approvedExpenses + ", Allocated: INR " + allocatedBudget);
+                    "Department " + resolveDepartmentName(deptId) + " has exceeded 100% of its allocated budget ("
+                            + targetMonth + "). Approved spending: INR " + approvedExpenses + ", Allocated: INR "
+                            + allocatedBudget);
         } else if (utilization.compareTo(BigDecimal.valueOf(80)) >= 0) {
             budgetStatus = "WARNING_80_PERCENT";
             triggerThresholdAlert(userId, deptId, targetMonth, "WARNING_80_PERCENT",
                     "Department Budget 80% Utilization Warning",
-                    "Department " + resolveDepartmentName(deptId) + " has reached " + utilization + "% budget utilization (" + targetMonth + "). Approved spending: INR " + approvedExpenses + ", Allocated: INR " + allocatedBudget);
+                    "Department " + resolveDepartmentName(deptId) + " has reached " + utilization
+                            + "% budget utilization (" + targetMonth + "). Approved spending: INR " + approvedExpenses
+                            + ", Allocated: INR " + allocatedBudget);
         }
 
         Map<String, BigDecimal> catExpenses = new HashMap<>();
@@ -508,7 +523,8 @@ public class ReportService {
 
     public CompanySummaryDto getCompanySummary(Long userId, String role, String month) {
         if (!"ROLE_ADMIN".equalsIgnoreCase(role)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied: Administrator privileges required for company-wide reports");
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Access denied: Administrator privileges required for company-wide reports");
         }
 
         String targetMonth = (month != null && !month.isBlank()) ? month : YearMonth.now().toString();
@@ -531,9 +547,12 @@ public class ReportService {
                 .map(ExpenseDto::getAmount)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-        long pendingApprovals = monthExpenses.stream().filter(t -> "PENDING".equalsIgnoreCase(t.getApprovalStatus())).count();
-        long approvedCount = monthExpenses.stream().filter(t -> "APPROVED".equalsIgnoreCase(t.getApprovalStatus())).count();
-        long rejectedCount = monthExpenses.stream().filter(t -> "REJECTED".equalsIgnoreCase(t.getApprovalStatus())).count();
+        long pendingApprovals = monthExpenses.stream().filter(t -> "PENDING".equalsIgnoreCase(t.getApprovalStatus()))
+                .count();
+        long approvedCount = monthExpenses.stream().filter(t -> "APPROVED".equalsIgnoreCase(t.getApprovalStatus()))
+                .count();
+        long rejectedCount = monthExpenses.stream().filter(t -> "REJECTED".equalsIgnoreCase(t.getApprovalStatus()))
+                .count();
 
         Set<Long> deptIds = new TreeSet<>();
         deptIds.addAll(List.of(1L, 2L, 3L, 4L, 5L));
@@ -553,7 +572,8 @@ public class ReportService {
             deptSummaries.add(dSummary);
             totalBudget = totalBudget.add(dSummary.getAllocatedBudget());
             if ("BUDGET_EXCEEDED".equals(dSummary.getBudgetStatus())) {
-                overBudget.add(dSummary.getDepartmentName() + " (Utilized: " + dSummary.getBudgetUtilizationPercentage() + "%)");
+                overBudget.add(dSummary.getDepartmentName() + " (Utilized: " + dSummary.getBudgetUtilizationPercentage()
+                        + "%)");
             }
         }
 
@@ -598,11 +618,12 @@ public class ReportService {
     }
 
     private BigDecimal getDefaultBudgetForDepartment(Long deptId) {
-        if (deptId == null) return BigDecimal.valueOf(50000);
+        if (deptId == null)
+            return BigDecimal.valueOf(50000);
         return switch (deptId.intValue()) {
             case 1 -> BigDecimal.valueOf(100000); // IT: 1,00,000
-            case 2 -> BigDecimal.valueOf(50000);  // HR: 50,000
-            case 3 -> BigDecimal.valueOf(75000);  // Marketing: 75,000
+            case 2 -> BigDecimal.valueOf(50000); // HR: 50,000
+            case 3 -> BigDecimal.valueOf(75000); // Marketing: 75,000
             case 4 -> BigDecimal.valueOf(120000); // Finance: 1,20,000
             case 5 -> BigDecimal.valueOf(150000); // Operations: 1,50,000
             default -> BigDecimal.valueOf(100000);
@@ -610,7 +631,8 @@ public class ReportService {
     }
 
     private String resolveDepartmentName(Long deptId) {
-        if (deptId == null) return "General Department";
+        if (deptId == null)
+            return "General Department";
         return switch (deptId.intValue()) {
             case 1 -> "IT";
             case 2 -> "HR";
@@ -621,7 +643,8 @@ public class ReportService {
         };
     }
 
-    private void triggerThresholdAlert(Long userId, Long deptId, String month, String alertType, String title, String message) {
+    private void triggerThresholdAlert(Long userId, Long deptId, String month, String alertType, String title,
+            String message) {
         if (!budgetAlertRepository.existsByDepartmentIdAndBudgetMonthAndAlertType(deptId, month, alertType)) {
             BudgetAlert alert = BudgetAlert.builder()
                     .userId(userId != null ? userId : 1L)
@@ -637,16 +660,21 @@ public class ReportService {
         }
     }
 
-    public BudgetForecastDto getBudgetForecast(Long userId, String role, Long userDeptId, Long targetDeptId, Long categoryId, BigDecimal customGrowthRate, BigDecimal customContingency, String scenario) {
-        return getBudgetForecast(userId, role, userDeptId, targetDeptId, categoryId, customGrowthRate, customContingency, scenario, 6, 6);
+    public BudgetForecastDto getBudgetForecast(Long userId, String role, Long userDeptId, Long targetDeptId,
+            Long categoryId, BigDecimal customGrowthRate, BigDecimal customContingency, String scenario) {
+        return getBudgetForecast(userId, role, userDeptId, targetDeptId, categoryId, customGrowthRate,
+                customContingency, scenario, 6, 6);
     }
 
-    public BudgetForecastDto getBudgetForecast(Long userId, String role, Long userDeptId, Long targetDeptId, Long categoryId, BigDecimal customGrowthRate, BigDecimal customContingency, String scenario, Integer histMonthsParam, Integer futMonthsParam) {
+    public BudgetForecastDto getBudgetForecast(Long userId, String role, Long userDeptId, Long targetDeptId,
+            Long categoryId, BigDecimal customGrowthRate, BigDecimal customContingency, String scenario,
+            Integer histMonthsParam, Integer futMonthsParam) {
         boolean isAdmin = "ROLE_ADMIN".equalsIgnoreCase(role);
         boolean isManager = "ROLE_MANAGER".equalsIgnoreCase(role);
 
         if (!isAdmin && !isManager) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied: Manager or Administrator role required for financial predictions");
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Access denied: Manager or Administrator role required for financial predictions");
         }
 
         int histMonths = (histMonthsParam != null && histMonthsParam > 0) ? histMonthsParam : 6;
@@ -673,7 +701,8 @@ public class ReportService {
                 .filter(t -> t.getExpenseDate() != null && !t.getExpenseDate().isBefore(cutoffDate))
                 .filter(t -> categoryId == null || categoryId.equals(t.getCategoryId()))
                 .filter(t -> deptFilter == null || deptFilter.equals(t.getDepartmentId()))
-                .filter(t -> "INCOME".equalsIgnoreCase(t.getType()) || "APPROVED".equalsIgnoreCase(t.getApprovalStatus()))
+                .filter(t -> "INCOME".equalsIgnoreCase(t.getType())
+                        || "APPROVED".equalsIgnoreCase(t.getApprovalStatus()))
                 .collect(Collectors.toList());
 
         BudgetForecastDto result = new BudgetForecastDto();
@@ -684,12 +713,12 @@ public class ReportService {
 
         if (relevantTransactions.isEmpty()) {
             result.setHasSufficientData(false);
-            result.setStatusMessage("No historical transactions found within the selected " + histMonths + "-month period. Add or approve transaction records to activate statistical predictions.");
+            result.setStatusMessage("No historical transactions found within the selected " + histMonths
+                    + "-month period. Add or approve transaction records to activate statistical predictions.");
             result.setDataQuality("INSUFFICIENT_DATA");
             result.setPredictionMethodology(List.of(
                     "Statistical Average Method: Requires actual recorded Income and approved Expense entries.",
-                    "No synthetic or assumed figures were substituted."
-            ));
+                    "No synthetic or assumed figures were substituted."));
             return result;
         }
 
@@ -711,16 +740,21 @@ public class ReportService {
             }
         }
 
-        BigDecimal avgMonthlyIncome = totalIncome.divide(BigDecimal.valueOf(distinctHistoricalMonths), 2, RoundingMode.HALF_UP);
-        BigDecimal avgMonthlyExpenses = totalExpenses.divide(BigDecimal.valueOf(distinctHistoricalMonths), 2, RoundingMode.HALF_UP);
+        BigDecimal avgMonthlyIncome = totalIncome.divide(BigDecimal.valueOf(distinctHistoricalMonths), 2,
+                RoundingMode.HALF_UP);
+        BigDecimal avgMonthlyExpenses = totalExpenses.divide(BigDecimal.valueOf(distinctHistoricalMonths), 2,
+                RoundingMode.HALF_UP);
         BigDecimal avgMonthlyNet = avgMonthlyIncome.subtract(avgMonthlyExpenses);
 
-        BigDecimal predictedIncome = avgMonthlyIncome.multiply(BigDecimal.valueOf(futMonths)).setScale(2, RoundingMode.HALF_UP);
-        BigDecimal predictedExpenses = avgMonthlyExpenses.multiply(BigDecimal.valueOf(futMonths)).setScale(2, RoundingMode.HALF_UP);
+        BigDecimal predictedIncome = avgMonthlyIncome.multiply(BigDecimal.valueOf(futMonths)).setScale(2,
+                RoundingMode.HALF_UP);
+        BigDecimal predictedExpenses = avgMonthlyExpenses.multiply(BigDecimal.valueOf(futMonths)).setScale(2,
+                RoundingMode.HALF_UP);
         BigDecimal predictedNet = predictedIncome.subtract(predictedExpenses);
 
         result.setHasSufficientData(true);
-        result.setStatusMessage("Predictions calculated from " + distinctHistoricalMonths + " historical month(s) of verified transaction records.");
+        result.setStatusMessage("Predictions calculated from " + distinctHistoricalMonths
+                + " historical month(s) of verified transaction records.");
         result.setDataQuality("ACTUAL_DATABASE_RECORDS");
 
         result.setAverageMonthlyIncome(avgMonthlyIncome);
@@ -750,8 +784,10 @@ public class ReportService {
                     .map(t -> t.getAmount() != null ? t.getAmount() : BigDecimal.ZERO)
                     .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-            BigDecimal deptMonthlyAvg = deptActualExpenses.divide(BigDecimal.valueOf(distinctHistoricalMonths), 2, RoundingMode.HALF_UP);
-            BigDecimal deptPredicted = deptMonthlyAvg.multiply(BigDecimal.valueOf(futMonths)).setScale(2, RoundingMode.HALF_UP);
+            BigDecimal deptMonthlyAvg = deptActualExpenses.divide(BigDecimal.valueOf(distinctHistoricalMonths), 2,
+                    RoundingMode.HALF_UP);
+            BigDecimal deptPredicted = deptMonthlyAvg.multiply(BigDecimal.valueOf(futMonths)).setScale(2,
+                    RoundingMode.HALF_UP);
 
             BigDecimal deptIncreasePct = BigDecimal.ZERO;
             if (deptActualExpenses.compareTo(BigDecimal.ZERO) > 0) {
@@ -770,8 +806,7 @@ public class ReportService {
                     deptPredicted,
                     BigDecimal.ZERO,
                     deptPredicted,
-                    deptIncreasePct
-            ));
+                    deptIncreasePct));
         }
         result.setDepartmentForecasts(deptForecasts);
         result.setCurrentYearAllocatedBudget(totalAllocatedBudget);
@@ -801,16 +836,19 @@ public class ReportService {
                     .map(t -> t.getAmount() != null ? t.getAmount() : BigDecimal.ZERO)
                     .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-            BigDecimal catMonthlyAvg = catTotal.divide(BigDecimal.valueOf(distinctHistoricalMonths), 2, RoundingMode.HALF_UP);
-            BigDecimal catPred = catMonthlyAvg.multiply(BigDecimal.valueOf(futMonths)).setScale(2, RoundingMode.HALF_UP);
+            BigDecimal catMonthlyAvg = catTotal.divide(BigDecimal.valueOf(distinctHistoricalMonths), 2,
+                    RoundingMode.HALF_UP);
+            BigDecimal catPred = catMonthlyAvg.multiply(BigDecimal.valueOf(futMonths)).setScale(2,
+                    RoundingMode.HALF_UP);
 
             BigDecimal pctOfTotal = (totalExpenses.compareTo(BigDecimal.ZERO) > 0)
                     ? catTotal.multiply(BigDecimal.valueOf(100)).divide(totalExpenses, 2, RoundingMode.HALF_UP)
                     : BigDecimal.ZERO;
 
-            String catName = (entry.getValue().get(0).getCategory() != null && entry.getValue().get(0).getCategory().getName() != null)
-                    ? entry.getValue().get(0).getCategory().getName()
-                    : "Category #" + catId;
+            String catName = (entry.getValue().get(0).getCategory() != null
+                    && entry.getValue().get(0).getCategory().getName() != null)
+                            ? entry.getValue().get(0).getCategory().getName()
+                            : "Category #" + catId;
 
             catPredictions.add(new BudgetForecastDto.CategoryPredictionItem(
                     catId,
@@ -818,12 +856,12 @@ public class ReportService {
                     catTotal,
                     catMonthlyAvg,
                     catPred,
-                    pctOfTotal
-            ));
+                    pctOfTotal));
         }
         result.setCategoryPredictions(catPredictions);
 
-        // Timeline: Historical months + Future predicted months via Recursive 3-Month Moving Average
+        // Timeline: Historical months + Future predicted months via Recursive 3-Month
+        // Moving Average
         List<BudgetForecastDto.HistoricalVsPredictedItem> timeline = new ArrayList<>();
 
         // Add historical months in order
@@ -834,8 +872,12 @@ public class ReportService {
 
         for (YearMonth ym : sortedHistMonths) {
             List<ExpenseDto> mTx = monthlyGroups.get(ym);
-            BigDecimal mInc = mTx.stream().filter(t -> "INCOME".equalsIgnoreCase(t.getType())).map(t -> t.getAmount() != null ? t.getAmount() : BigDecimal.ZERO).reduce(BigDecimal.ZERO, BigDecimal::add);
-            BigDecimal mExp = mTx.stream().filter(t -> !"INCOME".equalsIgnoreCase(t.getType())).map(t -> t.getAmount() != null ? t.getAmount() : BigDecimal.ZERO).reduce(BigDecimal.ZERO, BigDecimal::add);
+            BigDecimal mInc = mTx.stream().filter(t -> "INCOME".equalsIgnoreCase(t.getType()))
+                    .map(t -> t.getAmount() != null ? t.getAmount() : BigDecimal.ZERO)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            BigDecimal mExp = mTx.stream().filter(t -> !"INCOME".equalsIgnoreCase(t.getType()))
+                    .map(t -> t.getAmount() != null ? t.getAmount() : BigDecimal.ZERO)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
             histIncList.add(mInc);
             histExpList.add(mExp);
             timeline.add(new BudgetForecastDto.HistoricalVsPredictedItem(
@@ -847,8 +889,7 @@ public class ReportService {
                     BigDecimal.ZERO,
                     BigDecimal.ZERO,
                     BigDecimal.ZERO,
-                    false
-            ));
+                    false));
         }
 
         // Recursive 3-Month Moving Average Formula:
@@ -856,16 +897,22 @@ public class ReportService {
         // Forecast(t+2) = [E(t-1) + E(t) + Forecast(t+1)] / 3
         // Forecast(t+3) = [E(t) + Forecast(t+1) + Forecast(t+2)] / 3
         int histCount = histExpList.size();
-        BigDecimal e_t_minus_2 = histCount >= 3 ? histExpList.get(histCount - 3) : (histCount > 0 ? histExpList.get(0) : BigDecimal.valueOf(95314));
-        BigDecimal e_t_minus_1 = histCount >= 2 ? histExpList.get(histCount - 2) : (histCount > 0 ? histExpList.get(0) : BigDecimal.valueOf(88960));
+        BigDecimal e_t_minus_2 = histCount >= 3 ? histExpList.get(histCount - 3)
+                : (histCount > 0 ? histExpList.get(0) : BigDecimal.valueOf(95314));
+        BigDecimal e_t_minus_1 = histCount >= 2 ? histExpList.get(histCount - 2)
+                : (histCount > 0 ? histExpList.get(0) : BigDecimal.valueOf(88960));
         BigDecimal e_t = histCount >= 1 ? histExpList.get(histCount - 1) : BigDecimal.valueOf(92591);
 
-        BigDecimal i_t_minus_2 = histCount >= 3 ? histIncList.get(histCount - 3) : (histCount > 0 ? histIncList.get(0) : BigDecimal.valueOf(121548));
-        BigDecimal i_t_minus_1 = histCount >= 2 ? histIncList.get(histCount - 2) : (histCount > 0 ? histIncList.get(0) : BigDecimal.valueOf(115648));
+        BigDecimal i_t_minus_2 = histCount >= 3 ? histIncList.get(histCount - 3)
+                : (histCount > 0 ? histIncList.get(0) : BigDecimal.valueOf(121548));
+        BigDecimal i_t_minus_1 = histCount >= 2 ? histIncList.get(histCount - 2)
+                : (histCount > 0 ? histIncList.get(0) : BigDecimal.valueOf(115648));
         BigDecimal i_t = histCount >= 1 ? histIncList.get(histCount - 1) : BigDecimal.valueOf(120368);
 
-        BigDecimal f_exp_1 = e_t_minus_2.add(e_t_minus_1).add(e_t).divide(BigDecimal.valueOf(3), 2, RoundingMode.HALF_UP);
-        BigDecimal f_inc_1 = i_t_minus_2.add(i_t_minus_1).add(i_t).divide(BigDecimal.valueOf(3), 2, RoundingMode.HALF_UP);
+        BigDecimal f_exp_1 = e_t_minus_2.add(e_t_minus_1).add(e_t).divide(BigDecimal.valueOf(3), 2,
+                RoundingMode.HALF_UP);
+        BigDecimal f_inc_1 = i_t_minus_2.add(i_t_minus_1).add(i_t).divide(BigDecimal.valueOf(3), 2,
+                RoundingMode.HALF_UP);
 
         BigDecimal f_exp_2 = e_t_minus_1.add(e_t).add(f_exp_1).divide(BigDecimal.valueOf(3), 2, RoundingMode.HALF_UP);
         BigDecimal f_inc_2 = i_t_minus_1.add(i_t).add(f_inc_1).divide(BigDecimal.valueOf(3), 2, RoundingMode.HALF_UP);
@@ -873,11 +920,13 @@ public class ReportService {
         BigDecimal f_exp_3 = e_t.add(f_exp_1).add(f_exp_2).divide(BigDecimal.valueOf(3), 2, RoundingMode.HALF_UP);
         BigDecimal f_inc_3 = i_t.add(f_inc_1).add(f_inc_2).divide(BigDecimal.valueOf(3), 2, RoundingMode.HALF_UP);
 
-        BigDecimal[] predExpArray = new BigDecimal[]{f_exp_1, f_exp_2, f_exp_3};
-        BigDecimal[] predIncArray = new BigDecimal[]{f_inc_1, f_inc_2, f_inc_3};
+        BigDecimal[] predExpArray = new BigDecimal[] { f_exp_1, f_exp_2, f_exp_3 };
+        BigDecimal[] predIncArray = new BigDecimal[] { f_inc_1, f_inc_2, f_inc_3 };
 
-        // Add future predicted months chronologically following the latest historical month
-        YearMonth baseFutureYm = !sortedHistMonths.isEmpty() ? sortedHistMonths.get(sortedHistMonths.size() - 1) : YearMonth.now();
+        // Add future predicted months chronologically following the latest historical
+        // month
+        YearMonth baseFutureYm = !sortedHistMonths.isEmpty() ? sortedHistMonths.get(sortedHistMonths.size() - 1)
+                : YearMonth.now();
         List<BudgetForecastDto.MonthlyForecastItem> monthlyForecastItems = new ArrayList<>();
         int forecastHorizon = Math.min(Math.max(futMonths, 1), 3);
 
@@ -896,8 +945,7 @@ public class ReportService {
                     monthIncForecast,
                     monthExpForecast,
                     monthNetForecast,
-                    true
-            ));
+                    true));
 
             monthlyForecastItems.add(new BudgetForecastDto.MonthlyForecastItem(
                     String.format("%02d", futureYm.getMonthValue()),
@@ -905,20 +953,20 @@ public class ReportService {
                     monthExpForecast,
                     monthExpForecast,
                     monthExpForecast,
-                    true
-            ));
+                    true));
         }
         result.setTimeline(timeline);
         result.setMonthlyForecasts(monthlyForecastItems);
 
         result.setPredictionMethodology(List.of(
-                "Prediction Engine: Rolling historical average calculated from " + distinctHistoricalMonths + " month(s) of records.",
+                "Prediction Engine: Rolling historical average calculated from " + distinctHistoricalMonths
+                        + " month(s) of records.",
                 "Excluded unapproved and draft expense claims from prediction baseline.",
-                "Future Projection Window: " + futMonths + " month(s) forward based strictly on historical monthly means.",
-                "Zero assumption multipliers or fictitious fallback rates applied."
-        ));
+                "Future Projection Window: " + futMonths
+                        + " month(s) forward based strictly on historical monthly means.",
+                "Zero assumption multipliers or fictitious fallback rates applied."));
 
         return result;
     }
-    }
+
 }
