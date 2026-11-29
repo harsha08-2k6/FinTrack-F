@@ -697,10 +697,14 @@ public class ReportService {
         LocalDate cutoffDate = LocalDate.now().minusMonths(histMonths).withDayOfMonth(1);
 
         // Filter valid historical transactions within the historical window
+        // Capture department filter for use inside lambda
+        final var departmentFilter = deptFilter;
+
+        // Filter valid historical transactions within the historical window
         List<ExpenseDto> relevantTransactions = allTransactions.stream()
                 .filter(t -> t.getExpenseDate() != null && !t.getExpenseDate().isBefore(cutoffDate))
                 .filter(t -> categoryId == null || categoryId.equals(t.getCategoryId()))
-                .filter(t -> deptFilter == null || deptFilter.equals(t.getDepartmentId()))
+                .filter(t -> departmentFilter == null || departmentFilter.equals(t.getDepartmentId()))
                 .filter(t -> "INCOME".equalsIgnoreCase(t.getType())
                         || "APPROVED".equalsIgnoreCase(t.getApprovalStatus()))
                 .collect(Collectors.toList());
